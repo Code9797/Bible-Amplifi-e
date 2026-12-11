@@ -1,4 +1,4 @@
-name: Build Ema Book APK
+name: Build Ema Bible APK
 
 on:
   push:
@@ -40,18 +40,18 @@ jobs:
       - name: Collect APK
         run: |
           mkdir -p out
-          cp ema-book-build/app/build/outputs/apk/debug/app-debug.apk out/Ema-Book-v1.0.3.apk
+          cp ema-book-build/app/build/outputs/apk/debug/app-debug.apk out/Ema-Bible-v1.0.3.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ema-Book-v1.0.3-APK
-          path: out/Ema-Book-v1.0.3.apk
+          name: Ema-Bible-v1.0.3-APK
+          path: out/Ema-Bible-v1.0.3.apk
           if-no-files-found: error
 
       - name: Upload corrected XML
         uses: actions/upload-artifact@v4
         with:
-          name: Ema-Book-v1.0.3-Corrected-XML
+          name: Ema-Bible-v1.0.3-Corrected-XML
           path: ema-book-build/app/src/main/assets/ema_book.xml
           if-no-files-found: error
