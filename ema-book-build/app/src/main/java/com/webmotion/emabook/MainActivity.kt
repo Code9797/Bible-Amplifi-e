@@ -5,12 +5,11 @@ import android.os.Bundle
 import android.util.Xml
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -19,15 +18,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import kotlinx.coroutines.launch
 import org.xmlpull.v1.XmlPullParser
 
-private data class BookPage(val number: Int, val blocks: List<String>)
-private data class RenderBlock(val text: String, val isTitle: Boolean)
+data class BookItem(val kind: String, val text: String, val number: Int?)
+data class BookSection(val title: String, val type: String, val items: List<BookItem>)
 private enum class Screen { READER, ABOUT, DOWNLOAD, VERSION }
 
 class MainActivity : ComponentActivity() {
@@ -41,25 +41,35 @@ class MainActivity : ComponentActivity() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EmaBookApp(context: Context) {
-    val pages = remember { loadBook(context) }
+    val sections = remember { loadBook(context) }
     val prefs = remember { context.getSharedPreferences("ema_book", Context.MODE_PRIVATE) }
-    var currentPage by remember {
+    var currentSection by remember {
         mutableIntStateOf(
-            prefs.getInt("last_page", 0).coerceIn(0, (pages.size - 1).coerceAtLeast(0))
+            prefs.getInt("last_section", 0)
+                .coerceIn(0, (sections.size - 1).coerceAtLeast(0))
         )
     }
     var screen by remember { mutableStateOf(Screen.READER) }
-    var query by remember { mutableStateOf("") }
-    var searchOpen by remember { mutableStateOf(false) }
-    var fontSize by remember { mutableFloatStateOf(prefs.getFloat("font_size", 18f)) }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", false)) }
+    var fontSize by remember { mutableFloatStateOf(prefs.getFloat("font_size", 18f)) }
+    var searchOpen by remember { mutableStateOf(false) }
+    var sectionListOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
     val scheme = if (dark) {
-        darkColorScheme(primary = Color(0xFF9FA8DA), background = Color(0xFF111111), surface = Color(0xFF111111))
+        darkColorScheme(
+            primary = Color(0xFF9FA8DA),
+            background = Color(0xFF111111),
+            surface = Color(0xFF111111)
+        )
     } else {
-        lightColorScheme(primary = Color(0xFF3F51B5), background = Color.White, surface = Color.White)
+        lightColorScheme(
+            primary = Color(0xFF173A8F),
+            background = Color.White,
+            surface = Color.White
+        )
     }
 
     MaterialTheme(colorScheme = scheme) {
@@ -68,12 +78,13 @@ private fun EmaBookApp(context: Context) {
             drawerContent = {
                 ModalDrawerSheet(modifier = Modifier.width(300.dp)) {
                     Column(
-                        Modifier.fillMaxWidth().padding(24.dp)
+                        modifier = Modifier.fillMaxWidth().padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Image(
                             painter = painterResource(id = R.drawable.logo_ema_ministere),
                             contentDescription = "Logo Église Ministère des Anges",
-                            modifier = Modifier.size(96.dp),
+                            modifier = Modifier.size(104.dp),
                             contentScale = ContentScale.Fit
                         )
                         Spacer(Modifier.height(12.dp))
@@ -102,11 +113,12 @@ private fun EmaBookApp(context: Context) {
                         title = {
                             Text(
                                 when (screen) {
-                                    Screen.READER -> if (pages.isEmpty()) "Ema Book" else "Page ${pages[currentPage].number}"
+                                    Screen.READER -> sections.getOrNull(currentSection)?.title ?: "Ema Book"
                                     Screen.ABOUT -> "À propos"
                                     Screen.DOWNLOAD -> "Téléchargement"
                                     Screen.VERSION -> "Version de l'application"
-                                }
+                                },
+                                maxLines = 1
                             )
                         },
                         navigationIcon = {
@@ -116,6 +128,9 @@ private fun EmaBookApp(context: Context) {
                         },
                         actions = {
                             if (screen == Screen.READER) {
+                                IconButton(onClick = { sectionListOpen = true }) {
+                                    Icon(Icons.Default.List, "Sections")
+                                }
                                 IconButton(onClick = { searchOpen = true }) {
                                     Icon(Icons.Default.Search, "Rechercher")
                                 }
@@ -123,7 +138,10 @@ private fun EmaBookApp(context: Context) {
                                     dark = !dark
                                     prefs.edit().putBoolean("dark", dark).apply()
                                 }) {
-                                    Icon(if (dark) Icons.Default.LightMode else Icons.Default.DarkMode, "Thème")
+                                    Icon(
+                                        if (dark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        "Thème"
+                                    )
                                 }
                             } else {
                                 IconButton(onClick = { screen = Screen.READER }) {
@@ -132,7 +150,7 @@ private fun EmaBookApp(context: Context) {
                             }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = Color(0xFF424242),
+                            containerColor = Color(0xFF173A8F),
                             titleContentColor = Color.White,
                             navigationIconContentColor = Color.White,
                             actionIconContentColor = Color.White
@@ -143,19 +161,19 @@ private fun EmaBookApp(context: Context) {
                 Box(Modifier.padding(padding).fillMaxSize()) {
                     when (screen) {
                         Screen.READER -> ReaderScreen(
-                            pages = pages,
-                            currentPage = currentPage,
+                            sections = sections,
+                            currentSection = currentSection,
                             fontSize = fontSize,
-                            onPage = {
-                                currentPage = it.coerceIn(0, pages.lastIndex)
-                                prefs.edit().putInt("last_page", currentPage).apply()
+                            onSectionChange = {
+                                currentSection = it.coerceIn(0, sections.lastIndex)
+                                prefs.edit().putInt("last_section", currentSection).apply()
                             },
-                            onFont = {
+                            onFontChange = {
                                 fontSize = it.coerceIn(14f, 30f)
                                 prefs.edit().putFloat("font_size", fontSize).apply()
                             }
                         )
-                        Screen.ABOUT -> AboutScreen(pages)
+                        Screen.ABOUT -> AboutScreen(sections, fontSize)
                         Screen.DOWNLOAD -> DownloadScreen()
                         Screen.VERSION -> VersionScreen()
                     }
@@ -165,15 +183,27 @@ private fun EmaBookApp(context: Context) {
 
         if (searchOpen) {
             SearchDialog(
-                pages = pages,
+                sections = sections,
                 query = query,
                 onQuery = { query = it },
                 onDismiss = { searchOpen = false },
                 onSelect = {
-                    currentPage = it
-                    prefs.edit().putInt("last_page", currentPage).apply()
+                    currentSection = it
+                    prefs.edit().putInt("last_section", currentSection).apply()
                     screen = Screen.READER
                     searchOpen = false
+                }
+            )
+        }
+
+        if (sectionListOpen) {
+            SectionListDialog(
+                sections = sections,
+                onDismiss = { sectionListOpen = false },
+                onSelect = {
+                    currentSection = it
+                    prefs.edit().putInt("last_section", currentSection).apply()
+                    sectionListOpen = false
                 }
             )
         }
@@ -181,26 +211,33 @@ private fun EmaBookApp(context: Context) {
 }
 
 @Composable
-private fun DrawerItem(label: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun DrawerItem(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
     NavigationDrawerItem(
         label = { Text(label) },
         selected = false,
         onClick = onClick,
         icon = { Icon(icon, null) },
-        modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
     )
 }
 
 @Composable
 private fun ReaderScreen(
-    pages: List<BookPage>,
-    currentPage: Int,
+    sections: List<BookSection>,
+    currentSection: Int,
     fontSize: Float,
-    onPage: (Int) -> Unit,
-    onFont: (Float) -> Unit
+    onSectionChange: (Int) -> Unit,
+    onFontChange: (Float) -> Unit
 ) {
-    if (pages.isEmpty()) {
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Livre indisponible") }
+    val section = sections.getOrNull(currentSection)
+    if (section == null) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text("Livre indisponible")
+        }
         return
     }
 
@@ -209,25 +246,55 @@ private fun ReaderScreen(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { onFont(fontSize - 1f) }) { Icon(Icons.Default.TextDecrease, "Réduire") }
+            IconButton(onClick = { onFontChange(fontSize - 1f) }) {
+                Icon(Icons.Default.TextDecrease, "Réduire")
+            }
             Text("${fontSize.toInt()} sp", modifier = Modifier.weight(1f))
-            IconButton(onClick = { onFont(fontSize + 1f) }) { Icon(Icons.Default.TextIncrease, "Agrandir") }
-        }
-        HorizontalDivider()
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp)
-        ) {
-            items(numberedBlocksForPage(pages, currentPage)) { block ->
-                Text(
-                    text = block.text,
-                    fontSize = fontSize.sp,
-                    lineHeight = (fontSize * 1.55f).sp,
-                    fontWeight = if (block.isTitle) FontWeight.Bold else FontWeight.Normal,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = if (block.isTitle) 10.dp else 7.dp)
-                )
+            IconButton(onClick = { onFontChange(fontSize + 1f) }) {
+                Icon(Icons.Default.TextIncrease, "Agrandir")
             }
         }
+        HorizontalDivider()
+
+        LazyColumn(
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp)
+        ) {
+            item {
+                Text(
+                    section.title,
+                    fontSize = (fontSize + 5f).sp,
+                    lineHeight = (fontSize + 10f).sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp)
+                )
+            }
+
+            itemsIndexed(section.items) { _, item ->
+                when (item.kind) {
+                    "subtitle" -> Text(
+                        item.text,
+                        fontSize = (fontSize + 2f).sp,
+                        lineHeight = (fontSize + 7f).sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 8.dp)
+                    )
+                    else -> {
+                        val shown =
+                            if (item.number != null) "${item.number}. ${item.text}"
+                            else item.text
+                        Text(
+                            shown,
+                            fontSize = fontSize.sp,
+                            lineHeight = (fontSize * 1.55f).sp,
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp)
+                        )
+                    }
+                }
+            }
+        }
+
         HorizontalDivider()
         Row(
             Modifier.fillMaxWidth().padding(8.dp),
@@ -235,16 +302,16 @@ private fun ReaderScreen(
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilledTonalButton(
-                enabled = currentPage > 0,
-                onClick = { onPage(currentPage - 1) }
+                enabled = currentSection > 0,
+                onClick = { onSectionChange(currentSection - 1) }
             ) {
                 Icon(Icons.Default.ChevronLeft, null)
                 Text("Précédent")
             }
-            Text("${currentPage + 1} / ${pages.size}")
+            Text("${currentSection + 1} / ${sections.size}")
             FilledTonalButton(
-                enabled = currentPage < pages.lastIndex,
-                onClick = { onPage(currentPage + 1) }
+                enabled = currentSection < sections.lastIndex,
+                onClick = { onSectionChange(currentSection + 1) }
             ) {
                 Text("Suivant")
                 Icon(Icons.Default.ChevronRight, null)
@@ -254,18 +321,22 @@ private fun ReaderScreen(
 }
 
 @Composable
-private fun AboutScreen(pages: List<BookPage>) {
-    val intro = remember(pages) {
-        pages.drop(2).take(2).flatMap { it.blocks }
-            .filter { it.isNotBlank() && !it.matches(Regex("^\\d{1,3}$")) }
-    }
+private fun AboutScreen(sections: List<BookSection>, fontSize: Float) {
+    val intro = sections.firstOrNull { it.type == "introduction" }
     LazyColumn(contentPadding = PaddingValues(24.dp)) {
         item {
-            Text("Introduction", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Text("Introduction", fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(16.dp))
         }
-        items(intro) { p ->
-            Text(p, fontSize = 17.sp, lineHeight = 27.sp, modifier = Modifier.padding(bottom = 12.dp))
+        if (intro != null) {
+            itemsIndexed(intro.items.filter { it.kind == "paragraph" }) { _, p ->
+                Text(
+                    p.text,
+                    fontSize = fontSize.sp,
+                    lineHeight = (fontSize * 1.55f).sp,
+                    modifier = Modifier.padding(bottom = 14.dp)
+                )
+            }
         }
     }
 }
@@ -282,7 +353,7 @@ private fun DownloadScreen() {
         Text("Téléchargement", fontSize = 26.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         Text(
-            "Le Livre de Confessions EMA est intégré à l'application et disponible hors connexion.",
+            "Le Livre de Confessions EMA corrigé est intégré à l'application et disponible hors connexion.",
             fontSize = 17.sp
         )
     }
@@ -298,36 +369,39 @@ private fun VersionScreen() {
         Image(
             painter = painterResource(id = R.drawable.logo_ema_ministere),
             contentDescription = "Logo Église Ministère des Anges",
-            modifier = Modifier.size(120.dp),
+            modifier = Modifier.size(140.dp),
             contentScale = ContentScale.Fit
         )
         Spacer(Modifier.height(18.dp))
         Text("Ema Book", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Version 1.0.2", fontSize = 18.sp)
+        Text("Version 1.0.3", fontSize = 18.sp)
     }
 }
 
 @Composable
 private fun SearchDialog(
-    pages: List<BookPage>,
+    sections: List<BookSection>,
     query: String,
     onQuery: (String) -> Unit,
     onDismiss: () -> Unit,
     onSelect: (Int) -> Unit
 ) {
-    val results = remember(query, pages) {
+    val results = remember(query, sections) {
         val q = query.trim()
         if (q.length < 2) emptyList()
-        else pages.mapIndexedNotNull { index, page ->
-            if (page.blocks.joinToString(" ").contains(q, ignoreCase = true)) index else null
+        else sections.mapIndexedNotNull { index, section ->
+            val all = section.title + " " + section.items.joinToString(" ") { it.text }
+            if (all.contains(q, ignoreCase = true)) index else null
         }.take(80)
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Rechercher dans le livre") },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Fermer") } },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Fermer") }
+        },
         text = {
             Column {
                 OutlinedTextField(
@@ -340,15 +414,15 @@ private fun SearchDialog(
                 )
                 Spacer(Modifier.height(12.dp))
                 LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                    items(results) { index ->
+                    itemsIndexed(results) { _, index ->
                         Column(
                             Modifier.fillMaxWidth()
                                 .clickable { onSelect(index) }
                                 .padding(vertical = 10.dp)
                         ) {
-                            Text("Page ${pages[index].number}", fontWeight = FontWeight.Bold)
+                            Text(sections[index].title, fontWeight = FontWeight.Bold)
                             Text(
-                                pages[index].blocks.joinToString(" ").take(180),
+                                sections[index].items.joinToString(" ") { it.text }.take(180),
                                 maxLines = 3,
                                 fontSize = 13.sp
                             )
@@ -361,116 +435,120 @@ private fun SearchDialog(
     )
 }
 
-private fun loadBook(context: Context): List<BookPage> {
-    val pages = mutableListOf<BookPage>()
-    context.assets.open("ema_book.xml").use { input ->
-        val parser = Xml.newPullParser()
-        parser.setInput(input, "UTF-8")
-        var event = parser.eventType
-        var pageNumber = 0
-        var inPage = false
-        var inLine = false
-        var inBlock = false
-        var currentBlocks = mutableListOf<String>()
-        var blockLines = mutableListOf<String>()
-
-        while (event != XmlPullParser.END_DOCUMENT) {
-            when (event) {
-                XmlPullParser.START_TAG -> when (parser.name) {
-                    "page" -> {
-                        pageNumber = parser.getAttributeValue(null, "numero")?.toIntOrNull() ?: (pages.size + 1)
-                        currentBlocks = mutableListOf()
-                        inPage = true
-                    }
-                    "bloc" -> if (inPage) {
-                        inBlock = true
-                        blockLines = mutableListOf()
-                    }
-                    "ligne" -> if (inPage) inLine = true
+@Composable
+private fun SectionListDialog(
+    sections: List<BookSection>,
+    onDismiss: () -> Unit,
+    onSelect: (Int) -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Sections du livre") },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Fermer") }
+        },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 500.dp)) {
+                itemsIndexed(sections) { index, section ->
+                    Text(
+                        section.title,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth()
+                            .clickable { onSelect(index) }
+                            .padding(vertical = 10.dp)
+                    )
+                    HorizontalDivider()
                 }
-                XmlPullParser.TEXT -> if (inPage && inLine && inBlock) {
-                    blockLines.add(parser.text ?: "")
-                }
-                XmlPullParser.END_TAG -> when (parser.name) {
-                    "ligne" -> inLine = false
-                    "bloc" -> {
-                        val block = blockLines.joinToString(" ") { it.trim() }
-                            .replace(Regex("\\s+"), " ")
-                            .trim()
-                        currentBlocks.add(block)
-                        inBlock = false
-                    }
-                    "page" -> {
-                        pages.add(BookPage(pageNumber, currentBlocks.toList()))
-                        inPage = false
-                    }
-                }
-            }
-            event = parser.next()
-        }
-    }
-    return pages
-}
-
-private fun numberedBlocksForPage(pages: List<BookPage>, pageIndex: Int): List<RenderBlock> {
-    if (pageIndex !in pages.indices) return emptyList()
-
-    var paragraphNumber = 0
-    var activeConfession = false
-
-    for (index in 0 until pageIndex) {
-        pages[index].blocks.forEach { raw ->
-            val block = raw.trim()
-            if (block.isBlank() || isPageNumber(block)) return@forEach
-            when {
-                isConfessionTitle(block) -> {
-                    paragraphNumber = 0
-                    activeConfession = true
-                }
-                isMajorTitle(block) -> Unit
-                activeConfession && isReadableParagraph(block) -> paragraphNumber++
             }
         }
-    }
-
-    val output = mutableListOf<RenderBlock>()
-    pages[pageIndex].blocks.forEach { raw ->
-        val block = raw.trim()
-        if (block.isBlank() || isPageNumber(block)) return@forEach
-
-        when {
-            isConfessionTitle(block) -> {
-                paragraphNumber = 0
-                activeConfession = true
-                output.add(RenderBlock(block, true))
-            }
-            isMajorTitle(block) -> output.add(RenderBlock(block, true))
-            activeConfession && isReadableParagraph(block) -> {
-                paragraphNumber++
-                output.add(RenderBlock("$paragraphNumber. $block", false))
-            }
-            else -> output.add(RenderBlock(block, false))
-        }
-    }
-    return output
-}
-
-private fun isPageNumber(text: String) = text.matches(Regex("^\\d{1,3}$"))
-
-private fun isMajorTitle(text: String): Boolean {
-    val t = text.trim()
-    return t.length <= 120 && t.any { it.isLetter() } && t.uppercase() == t
-}
-
-private fun isConfessionTitle(text: String): Boolean {
-    val t = text.uppercase()
-    return isMajorTitle(text) && (
-        t.contains("CONFESSION") ||
-        t.contains("VISION DE L’EGLISE") ||
-        t.contains("VISION DE L'EGLISE") ||
-        t.contains("PRIERE") ||
-        t.contains("PRIÈRE")
     )
 }
 
-private fun isReadableParagraph(text: String) = text.length >= 3 && text.any { it.isLetter() }
+private fun loadBook(context: Context): List<BookSection> {
+    val sections = mutableListOf<BookSection>()
+
+    context.assets.open("ema_book.xml").use { input ->
+        val parser = Xml.newPullParser()
+        parser.setInput(input, "UTF-8")
+
+        var event = parser.eventType
+        var inSection = false
+        var sectionType = "confession"
+        var sectionTitle = ""
+        var activeTextTag: String? = null
+        var currentNumber: Int? = null
+        var textBuffer = StringBuilder()
+        var items = mutableListOf<BookItem>()
+
+        while (event != XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    when (parser.name) {
+                        "section" -> {
+                            inSection = true
+                            sectionType =
+                                parser.getAttributeValue(null, "type") ?: "confession"
+                            sectionTitle = ""
+                            items = mutableListOf()
+                        }
+                        "titre", "sous_titre", "paragraphe" -> if (inSection) {
+                            activeTextTag = parser.name
+                            textBuffer = StringBuilder()
+                            currentNumber =
+                                parser.getAttributeValue(null, "numero")?.toIntOrNull()
+                        }
+                    }
+                }
+
+                XmlPullParser.TEXT -> {
+                    if (inSection && activeTextTag != null) {
+                        textBuffer.append(parser.text ?: "")
+                    }
+                }
+
+                XmlPullParser.END_TAG -> {
+                    when (parser.name) {
+                        "titre" -> {
+                            if (inSection) sectionTitle = textBuffer.toString().trim()
+                            activeTextTag = null
+                        }
+                        "sous_titre" -> {
+                            if (inSection) {
+                                val value = textBuffer.toString().trim()
+                                if (value.isNotEmpty()) {
+                                    items.add(BookItem("subtitle", value, null))
+                                }
+                            }
+                            activeTextTag = null
+                        }
+                        "paragraphe" -> {
+                            if (inSection) {
+                                val value = textBuffer.toString().trim()
+                                if (value.isNotEmpty()) {
+                                    items.add(BookItem("paragraph", value, currentNumber))
+                                }
+                            }
+                            activeTextTag = null
+                        }
+                        "section" -> {
+                            if (sectionTitle.isNotBlank()) {
+                                sections.add(
+                                    BookSection(
+                                        sectionTitle,
+                                        sectionType,
+                                        items.toList()
+                                    )
+                                )
+                            }
+                            inSection = false
+                        }
+                    }
+                }
+            }
+
+            event = parser.next()
+        }
+    }
+
+    return sections
+}
