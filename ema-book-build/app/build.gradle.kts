@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.webmotion.emabook"
+    namespace = "com.webmotion.emabible"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.webmotion.emabook"
+        applicationId = "com.webmotion.emabible"
         minSdk = 23
         targetSdk = 36
-        versionCode = 4
-        versionName = "1.0.3"
+        versionCode = 5
+        versionName = "1.1.0"
     }
 
     buildFeatures { compose = true }
