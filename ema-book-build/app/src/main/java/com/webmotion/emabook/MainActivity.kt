@@ -88,7 +88,7 @@ private fun EmaBookApp(context: Context) {
                             contentScale = ContentScale.Fit
                         )
                         Spacer(Modifier.height(12.dp))
-                        Text("Ema Book", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("Ema Bible", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text("Confession de la Parole de Dieu", fontSize = 14.sp)
                     }
                     HorizontalDivider()
@@ -113,7 +113,7 @@ private fun EmaBookApp(context: Context) {
                         title = {
                             Text(
                                 when (screen) {
-                                    Screen.READER -> sections.getOrNull(currentSection)?.title ?: "Ema Book"
+                                    Screen.READER -> sections.getOrNull(currentSection)?.title ?: "Ema Bible"
                                     Screen.ABOUT -> "À propos"
                                     Screen.DOWNLOAD -> "Téléchargement"
                                     Screen.VERSION -> "Version de l'application"
@@ -373,7 +373,7 @@ private fun VersionScreen() {
             contentScale = ContentScale.Fit
         )
         Spacer(Modifier.height(18.dp))
-        Text("Ema Book", fontSize = 28.sp, fontWeight = FontWeight.Bold)
+        Text("Ema Bible", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text("Version 1.0.3", fontSize = 18.sp)
     }
