@@ -2,14 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application
         android:allowBackup="true"
-        android:icon="@drawable/ic_ema_book"
+        android:icon="@drawable/logo_ema_ministere"
         android:label="Ema Book"
-        android:roundIcon="@drawable/ic_ema_book"
+        android:roundIcon="@drawable/logo_ema_ministere"
         android:supportsRtl="true"
         android:theme="@style/Theme.EmaBook">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:theme="@style/Theme.EmaBook.Starting">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
