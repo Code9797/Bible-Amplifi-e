@@ -31,17 +31,27 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
+      - name: Correct EMA XML paragraphs
+        run: python3 ema-book-build/tools/correct_ema_xml.py
+
       - name: Build debug APK
         run: gradle -p ema-book-build --no-daemon assembleDebug
 
       - name: Collect APK
         run: |
           mkdir -p out
-          cp ema-book-build/app/build/outputs/apk/debug/app-debug.apk out/Ema-Book-v1.0.2.apk
+          cp ema-book-build/app/build/outputs/apk/debug/app-debug.apk out/Ema-Book-v1.0.3.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Ema-Book-v1.0.2-APK
-          path: out/Ema-Book-v1.0.2.apk
+          name: Ema-Book-v1.0.3-APK
+          path: out/Ema-Book-v1.0.3.apk
+          if-no-files-found: error
+
+      - name: Upload corrected XML
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ema-Book-v1.0.3-Corrected-XML
+          path: ema-book-build/app/src/main/assets/ema_book.xml
           if-no-files-found: error
