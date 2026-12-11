@@ -5,4 +5,10 @@
         <item name="android:statusBarColor">#303030</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
     </style>
+
+    <style name="Theme.EmaBook.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#001A5B</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/logo_ema_ministere</item>
+        <item name="postSplashScreenTheme">@style/Theme.EmaBook</item>
+    </style>
 </resources>
