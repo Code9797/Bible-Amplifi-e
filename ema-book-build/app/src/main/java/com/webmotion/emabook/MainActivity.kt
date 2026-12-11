@@ -5,6 +5,8 @@ import android.os.Bundle
 import android.util.Xml
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,7 +18,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -28,6 +32,7 @@ private enum class Screen { READER, ABOUT, DOWNLOAD, VERSION }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         setContent { EmaBookApp(this) }
     }
@@ -65,7 +70,12 @@ private fun EmaBookApp(context: Context) {
                     Column(
                         Modifier.fillMaxWidth().padding(24.dp)
                     ) {
-                        Icon(Icons.Default.MenuBook, null, modifier = Modifier.size(48.dp))
+                        Image(
+                            painter = painterResource(id = R.drawable.logo_ema_ministere),
+                            contentDescription = "Logo Église Ministère des Anges",
+                            modifier = Modifier.size(96.dp),
+                            contentScale = ContentScale.Fit
+                        )
                         Spacer(Modifier.height(12.dp))
                         Text("Ema Book", fontSize = 24.sp, fontWeight = FontWeight.Bold)
                         Text("Confession de la Parole de Dieu", fontSize = 14.sp)
@@ -285,11 +295,16 @@ private fun VersionScreen() {
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(Icons.Default.MenuBook, null, modifier = Modifier.size(76.dp))
+        Image(
+            painter = painterResource(id = R.drawable.logo_ema_ministere),
+            contentDescription = "Logo Église Ministère des Anges",
+            modifier = Modifier.size(120.dp),
+            contentScale = ContentScale.Fit
+        )
         Spacer(Modifier.height(18.dp))
         Text("Ema Book", fontSize = 28.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
-        Text("Version 1.0.1", fontSize = 18.sp)
+        Text("Version 1.0.2", fontSize = 18.sp)
     }
 }
 
