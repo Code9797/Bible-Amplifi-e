@@ -1,5 +1,9 @@
 name: Build Ema Bible APK
 
+concurrency:
+  group: ema-bible-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches: [ ema-book-apk ]
